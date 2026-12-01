@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # Web login (single user) and operator secret for privileged actions.
     desk_username: str = "trader"
     desk_password: str = "change-me"
-    jwt_secret: str = "dev-only-secret-change-me"
+    jwt_secret: str = "dev-only-jwt-secret-change-me-please-32b"
     operator_token: str = "operator-change-me"
 
     # Alerts
