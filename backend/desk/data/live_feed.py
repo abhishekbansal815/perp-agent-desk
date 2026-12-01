@@ -24,6 +24,9 @@ from desk.data.lighter_rest import LighterRest, _to_fraction
 
 logger = logging.getLogger(__name__)
 SNAPSHOT_EVERY = 30.0
+# Latest live mark per symbol, updated on every WS message. The paper venue and the gate read this
+# so latency reflects the real feed, not the 30 s database snapshot cadence.
+LATEST: dict[str, dict] = {}
 BOOK_EVERY = 60.0
 
 
@@ -106,6 +109,7 @@ class LiveFeed:
                 "funding_rate": _to_fraction(stats["current_funding_rate"]) if stats.get("current_funding_rate") else None,
             }
             self.latest[sym] = snap
+            LATEST[sym] = snap
             await mark_feed(f"ws:{sym}")
             loop_t = asyncio.get_running_loop().time()
             if loop_t - self._last_saved.get(sym, 0) >= SNAPSHOT_EVERY:

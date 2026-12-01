@@ -41,6 +41,10 @@ class PaperVenue(Venue):
     async def mark(self, symbol: str) -> tuple[float, datetime]:
         if symbol in self.mark_override:
             return self.mark_override[symbol], datetime.now(timezone.utc)
+        from desk.data.live_feed import LATEST
+        live = LATEST.get(symbol)
+        if live and (datetime.now(timezone.utc) - live["ts"]).total_seconds() < 10:
+            return float(live["mark_price"]), live["ts"]
         r = await db.fetchrow("SELECT mark_price, ts FROM market_snapshots WHERE symbol=%s ORDER BY ts DESC LIMIT 1", symbol)
         if not r:
             raise RuntimeError(f"paper venue has no mark for {symbol}")

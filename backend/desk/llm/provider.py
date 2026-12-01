@@ -89,9 +89,11 @@ class LLMClient:
         tin = tout = 0
         try:
             if self.profile.base_url.startswith("scripted://"):
-                if _SCRIPT is None:
-                    raise LLMUnavailable("scripted profile selected but no script installed")
-                text = _SCRIPT(role, messages)
+                script = _SCRIPT
+                if script is None:                       # offline demo: default deterministic script
+                    from desk.llm.scripted import make_script
+                    script = make_script("long")
+                text = script(role, messages)
                 tin, tout = estimate_tokens(messages), len(text) // 4
             else:
                 text, tin, tout = await self._http_chat(model, messages, temperature, max_tokens, json_mode)
