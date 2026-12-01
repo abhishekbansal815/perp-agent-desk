@@ -59,7 +59,7 @@ export default function RunView({ params }: { params: Promise<{ id: string }> })
 
       <section className="panel">
         <h2>Pipeline</h2>
-        {STAGES.map((s) => {
+        {STAGES.filter((s) => s.key !== "decision" || by("decision").length > 0).map((s) => {
           const evs = by(s.key);
           const state = evs.length === 0 ? "" : evs.some((e) => e.kind === "status" && e.payload.state === "running") && evs.length < 2 ? "running" : "done";
           return (
