@@ -17,7 +17,7 @@ os.environ.setdefault("NETWORK_PROFILE", "paper")
 
 from desk import db  # noqa: E402
 
-TABLES = ["eval_results", "pending_actions", "reconciliations", "fills", "order_events", "orders", "positions",
+TABLES = ["desk_settings", "paper_venue_orders", "paper_venue_positions", "paper_venue_fills", "eval_results", "pending_actions", "reconciliations", "fills", "order_events", "orders", "positions",
           "decision_scores", "decisions", "llm_calls", "run_events", "runs", "feed_health", "backfill_cursors",
           "news_items", "orderbook_snapshots", "market_snapshots", "funding_rates", "candles", "desk_state"]
 
