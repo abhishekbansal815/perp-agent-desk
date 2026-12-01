@@ -1,0 +1,61 @@
+# Network profiles. ONE setting (NETWORK_PROFILE env var, or the admin screen) picks which
+# one the whole desk uses. Agents and chat can never change it.
+#
+# - paper:   simulated venue inside our code, fills against live (or recorded) marks. No keys.
+# - testnet: Lighter testnet (fake money from the faucet).
+# - mainnet: Lighter mainnet (real money). Starts LOCKED and in approval mode.
+#
+# Market data is public, so every profile may read mainnet market data.
+
+symbols: [BTC, ETH, SOL]
+
+networks:
+  paper:
+    venue: paper
+    market_data_url: https://mainnet.zklighter.elliot.ai
+    ws_url: wss://mainnet.zklighter.elliot.ai/stream
+    starting_equity_usd: 10000
+    limits:
+      symbol_allowlist: [BTC, ETH, SOL]
+      max_order_notional_usd: 2000
+      max_position_notional_usd: 3000
+      max_total_exposure_usd: 6000
+      max_leverage: 5
+      max_daily_loss_usd: 300
+      price_band_bps: 100          # limit price must be within 1% of mark
+      stale_data_seconds: 120      # refuse if the mark we used is older than this
+      require_stop_on_open: true
+
+  testnet:
+    venue: lighter
+    venue_url: https://testnet.zklighter.elliot.ai
+    market_data_url: https://mainnet.zklighter.elliot.ai
+    ws_url: wss://mainnet.zklighter.elliot.ai/stream
+    limits:
+      symbol_allowlist: [BTC, ETH, SOL]
+      max_order_notional_usd: 1500
+      max_position_notional_usd: 2500
+      max_total_exposure_usd: 5000
+      max_leverage: 5
+      max_daily_loss_usd: 300
+      price_band_bps: 100
+      stale_data_seconds: 120
+      require_stop_on_open: true
+
+  mainnet:
+    venue: lighter
+    venue_url: https://mainnet.zklighter.elliot.ai
+    market_data_url: https://mainnet.zklighter.elliot.ai
+    ws_url: wss://mainnet.zklighter.elliot.ai/stream
+    starts_locked: true
+    forced_mode: approval          # mainnet can never run in auto mode
+    limits:                        # deliberately much tighter
+      symbol_allowlist: [BTC, ETH]
+      max_order_notional_usd: 50
+      max_position_notional_usd: 100
+      max_total_exposure_usd: 150
+      max_leverage: 2
+      max_daily_loss_usd: 20
+      price_band_bps: 50
+      stale_data_seconds: 30
+      require_stop_on_open: true

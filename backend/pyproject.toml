@@ -1,0 +1,37 @@
+[project]
+name = "perp-desk"
+version = "0.1.0"
+description = "Multi-agent perp DEX trading desk (Lighter) - Grull.Space assignment"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sse-starlette>=2.1",
+  "httpx>=0.27",
+  "psycopg[binary,pool]>=3.2",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "pyyaml>=6.0",
+  "websockets>=12.0",
+  "feedparser>=6.0",
+  "pyjwt>=2.8",
+  "lighter-sdk>=1.2.0",
+  "eth-account>=0.13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
+
+[project.scripts]
+desk = "desk.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["desk*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

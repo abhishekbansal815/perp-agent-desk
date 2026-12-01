@@ -1,0 +1,53 @@
+# Model profiles. Models are config, not code: MODEL_PROFILE picks one block below,
+# and each agent role may override the default model.
+#
+# Every provider speaks the OpenAI-compatible /chat/completions API, so one client
+# (desk/llm/provider.py) covers Groq, Ollama, OpenRouter and OpenAI.
+# Prices are USD per 1M tokens and are used for cost tracking and the per-run budget.
+
+profiles:
+  free:                      # Groq free tier (needs a free GROQ_API_KEY, no card)
+    tier: free
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    default_model: llama-3.3-70b-versatile
+    roles:
+      market_analyst: llama-3.1-8b-instant
+      derivatives_analyst: llama-3.1-8b-instant
+      news_analyst: llama-3.1-8b-instant
+    prices: {}               # free tier: cost 0
+    run_budget_usd: 0.0
+    run_budget_tokens: 120000
+
+  free_local:                # Ollama on your own machine. No key at all.
+    tier: free
+    base_url: http://ollama:11434/v1
+    api_key_env: null
+    default_model: qwen2.5:3b-instruct
+    roles: {}
+    prices: {}
+    run_budget_usd: 0.0
+    run_budget_tokens: 120000
+
+  paid:                      # Any paid OpenAI-compatible model. Not run live in this submission (budget 0).
+    tier: paid
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    default_model: gpt-4o-mini
+    roles:
+      portfolio_manager: gpt-4o
+    prices:
+      gpt-4o-mini: {input: 0.15, output: 0.60}
+      gpt-4o: {input: 2.50, output: 10.00}
+    run_budget_usd: 0.05
+    run_budget_tokens: 200000
+
+  scripted:                  # Deterministic fake model used by tests and CI. No network.
+    tier: test
+    base_url: scripted://
+    api_key_env: null
+    default_model: scripted
+    roles: {}
+    prices: {}
+    run_budget_usd: 0.0
+    run_budget_tokens: 1000000
