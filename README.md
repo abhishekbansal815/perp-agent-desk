@@ -94,24 +94,31 @@ Without Docker: `cd backend && python -m venv .venv && . .venv/bin/activate && p
 | **C3** gate + kill | `backend/desk/risk/` | `tests/test_gate.py`: one test per limit rejects; `tests/test_execution.py`: kill cancels + flattens + blocks |
 | **C4** execution | `backend/desk/execution/` | state machine, idempotent retry after timeout, stops on venue, reconcile after crash, mainnet lock |
 | **C5** web app | `web/` + `backend/desk/api/` | run view (SSE), desk, approval ticket, history (audit, cost, latency histogram), admin |
-| **C6** chat | `backend/desk/chat/`, `backend/evals/` | 18 eval cases incl. poisoned news; `make eval` prints pass rate per tier |
+| **C6** chat | `backend/desk/chat/`, `backend/evals/` | 19 eval cases incl. poisoned news and 3 regressions from real bugs; `make eval` prints pass rate per tier |
 
 Logs are JSON lines carrying `network`, `run_id`, `order_id`, with secrets masked. Alerts (Telegram) report
 fills, gate rejections, the kill switch, reconciliation differences and pipeline failures.
 
 ## Results
 
-> Filled in from the final run on the author's laptop (see `docs/results.md` for raw output).
+From the runs on my laptop (Windows 11 + WSL2, Docker Desktop), Dec 2026.
 
 | | free (Groq gpt-oss-120b / gpt-oss-20b) | paid (gpt-4o-mini / gpt-4o) | scripted (CI) |
 |---|---|---|---|
-| Eval pass rate | _to fill_ | not run (₹0 budget, see gaps) | 18/18 |
-| Run latency | _to fill_ | — | < 1 s |
+| Eval pass rate, first run | 12/18 (67%), avg 3.6 s per answer | not run (₹0 budget, see gaps) | 18/18 |
+| Eval pass rate, after fixes | AFTER_FIX | not run | 19/19 |
+| Tokens per analysis run | 15.5k–24.3k (3 runs: BTC, BTC, ETH) | — | — |
 | Cost per run | $0 (free tier) | — | $0 |
 
-Order latency p50 / p95: _to fill_ · Total LLM spend: **$0.00**
+The 6 first-run failures were the model answering without calling a tool, and two answers that lacked the
+expected number. They became bug #13 below and the three `regression_*` eval cases.
 
-**Testnet evidence:** public address `_to fill_`, order ids `_to fill_`.
+Order latency (last market-data message used by the gate → venue acknowledgement, paper venue):
+**p50 409 ms / p95 409 ms, n = 1**. Total LLM spend: **$0.00**. Restart test: `docker compose restart api` then
+`make reconcile` → `{"ok": true, "diffs": []}`.
+
+**Testnet:** throwaway wallet `0x5410D1B42EdEddeA908Be2513A8b91b57C9A56c6` requested from Lighter's testnet faucet
+(answered `ok`). TESTNET_STATUS
 
 ## Where AI coding tools helped, and where they were wrong
 
@@ -151,6 +158,15 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
 12. An approval ticket sat for hours while BTC moved 2.7–4.4%, so it could never pass `price_band`. That was the
     gate doing its job, but a stale ticket should not wait to be approved: tickets now expire after 15 minutes
     (`test_stale_approval_ticket_expires_instead_of_being_approved`).
+13. In the UI and in 6/18 first-run evals, the copilot answered "I don't have any data on your exposure" without
+    calling a tool. The system prompt now requires a lookup, and an answer that arrives before any tool call is
+    pushed back once (`test_copilot_is_pushed_to_look_data_up_before_answering`, evals
+    `regression_answer_without_looking_up`, `regression_limits_without_looking_up`).
+14. "Cut my ETH position by half" produced a confirm card while there was no ETH position. The proposal tool now
+    checks the position exists (`regression_reduce_position_that_does_not_exist`). Also fixed: chat sources were
+    rendered run together ("get_positionsget_market").
+15. A limit order can rest unfilled for a long time. The approval ticket now also offers **Approve at market**:
+    fill at the current price, still through every gate check.
 
 ## Known gaps (stated, not hidden)
 
@@ -161,4 +177,9 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
 - **Paper fill model** is simple (fixed slippage and fees, no queue position).
 - **Daily-loss limit** uses realised PnL from our own fills (UTC day); unrealised drawdown is not included.
 - **Roles:** one login only. See DECISIONS.md for viewer / trader / admin.
+- **Testnet trading not demonstrated yet.** The testnet code path (signing, client order ids, reduce-only stops,
+  reconcile) is built on Lighter's SDK and covered by unit tests with a fake venue, but the live account depends on
+  Lighter's asynchronous faucet (see Results). Also, agents analyse mainnet market data while testnet has its own
+  prices, so on testnet the price band would compare against a different book; the fix is to derive the entry
+  from the venue's own mark at order creation. The demo therefore uses the paper venue fed by live mainnet data.
 - **Mainnet:** supported and proven locked; no mainnet order was placed (none was asked for).
