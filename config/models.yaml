@@ -18,6 +18,9 @@ profiles:
     prices: {}               # free tier: cost 0
     run_budget_usd: 0.0
     run_budget_tokens: 120000
+    # gpt-oss is a reasoning model: at default effort it can spend the whole max_tokens "thinking" and return
+    # empty content, which Groq's JSON mode rejects (400 json_validate_failed). Low effort fixes that.
+    extra_body: {reasoning_effort: low}
 
   free_local:                # Ollama on your own machine. No key at all.
     tier: free

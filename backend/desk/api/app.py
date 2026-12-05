@@ -117,7 +117,8 @@ async def state(user=User):
                                                                 "default_model": prof.default_model},
             "feeds": await feed_status(), "symbols": symbols(), "user": user["sub"],
             "pending_approvals": (await db.fetchrow("SELECT count(*) AS n FROM orders WHERE network=%s AND approval='pending' "
-                                                    "AND state='intent'", net))["n"]}
+                                                    "AND state='intent' AND parent_id IS NULL AND created_at > now() - "
+                                                    "make_interval(mins => %s)", net, oms.APPROVAL_TTL_MINUTES))["n"]}
 
 
 # ---------------------------------------------------------------------------------------------- runs
@@ -229,6 +230,7 @@ async def desk(user=User):
 @app.get("/api/approvals")
 async def approvals(user=User):
     net = await control.active_network()
+    await oms.expire_stale_tickets(net)
     tickets = []
     for o in await db.fetch("SELECT * FROM orders WHERE network=%s AND approval='pending' AND state='intent' ORDER BY created_at", net):
         gate = await oms.preview_gate(str(o["id"]))                      # fresh checks with fresh data

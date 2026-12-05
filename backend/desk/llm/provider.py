@@ -122,16 +122,36 @@ class LLMClient:
             headers["Authorization"] = f"Bearer {key}"
         body: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature,
                                 "max_tokens": max_tokens}
+        body.update(self.profile.extra_body)
         if json_mode:
             body["response_format"] = {"type": "json_object"}
         client = self.http or httpx.AsyncClient(timeout=90)
         try:
-            for attempt in range(4):
+            for attempt in range(5):
                 try:
                     r = await client.post(f"{self.profile.base_url}/chat/completions", headers=headers, json=body)
-                    if r.status_code == 400 and json_mode and "response_format" in r.text:
-                        body.pop("response_format", None)          # model without JSON mode: fall back
+                    if r.status_code == 400:
+                        msg = r.text[:600]
+                        if "json_validate_failed" in msg and "response_format" in body:
+                            # Groq rejected the model's own output as invalid JSON (often: empty content after
+                            # long reasoning). Retry without JSON mode and with more room; extract_json and the
+                            # schema repair loop handle the rest. (Bug found on the first Groq eval run.)
+                            logger.warning("LLM %s: json_validate_failed; retrying without JSON mode", model)
+                            body.pop("response_format", None)
+                            body["max_tokens"] = min(int(body["max_tokens"]) * 2, 4000)
+                            continue
+                        if json_mode and "response_format" in msg and "response_format" in body:
+                            body.pop("response_format", None)          # model without JSON mode: fall back
+                            continue
+                        for k in list(self.profile.extra_body):         # provider doesn't know an extra field
+                            if k in msg and k in body:
+                                body.pop(k)
+                                break
+                        else:
+                            raise LLMUnavailable(f"{model} rejected the request (400): {msg}")
                         continue
+                    if 400 < r.status_code < 500 and r.status_code != 429:
+                        raise LLMUnavailable(f"{model} returned {r.status_code}: {r.text[:300]}")
                     if r.status_code in (429, 500, 502, 503, 504):
                         wait = float(r.headers.get("retry-after", 2 ** attempt))
                         logger.warning("LLM %s returned %s; retrying in %.1fs", model, r.status_code, wait)
@@ -144,7 +164,7 @@ class LLMClient:
                     return text, int(usage.get("prompt_tokens", estimate_tokens(messages))), \
                         int(usage.get("completion_tokens", len(text) // 4))
                 except httpx.TransportError as e:
-                    if attempt == 3:
+                    if attempt == 4:
                         raise LLMUnavailable(str(e)) from e
                     await asyncio.sleep(2 ** attempt)
             raise LLMUnavailable(f"{model} kept failing")

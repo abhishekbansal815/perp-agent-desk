@@ -133,10 +133,28 @@ async def preview_gate(order_id: str) -> dict:
     return res.as_dict()
 
 
+APPROVAL_TTL_MINUTES = 15
+
+
+async def expire_stale_tickets(network: str, ttl_minutes: int = APPROVAL_TTL_MINUTES) -> int:
+    """An approval ticket is a decision taken on market data from when the run happened. After the TTL that
+    data is stale (first real run: BTC moved 2.7-4.4% while a ticket sat there), so the ticket is cancelled and
+    the trader runs a fresh analysis instead of approving an old price."""
+    rows_ = await db.fetch("SELECT id FROM orders WHERE network=%s AND approval='pending' AND state='intent' "
+                           "AND parent_id IS NULL AND created_at < now() - make_interval(mins => %s)", network, ttl_minutes)
+    for r in rows_:
+        await reject_ticket(str(r["id"]), actor="system",
+                            reason=f"expired: older than {ttl_minutes} min, analysis is stale; run a new one")
+    return len(rows_)
+
+
 async def approve(order_id: str, *, actor: str, size: Decimal | None = None) -> dict:
     o = await db.fetchrow("SELECT * FROM orders WHERE id=%s", order_id)
+    if o is not None:
+        await expire_stale_tickets(o["network"])
+        o = await db.fetchrow("SELECT * FROM orders WHERE id=%s", order_id)
     if o is None or o["approval"] != "pending" or o["state"] != "intent":
-        raise ValueError("order is not awaiting approval")
+        raise ValueError("order is not awaiting approval (it may have expired: tickets live 15 minutes)")
     if size is not None:
         rules = await venue_for(o["network"]).rules(o["symbol"])
         size = round_size(size, rules.size_decimals)

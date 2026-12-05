@@ -117,6 +117,19 @@ async def test_approval_mode_waits_for_a_person(paper):
     assert (await db.fetchrow("SELECT size FROM positions WHERE symbol='BTC'"))["size"] == Decimal("0.00500")
 
 
+async def test_stale_approval_ticket_expires_instead_of_being_approved(paper):
+    # Regression (first real run): a ticket sat for hours while BTC moved 4%; it could never pass price_band
+    # and only cluttered Approvals. Tickets now expire after 15 minutes and nothing reaches the venue.
+    await control.set_mode("paper", "approval", actor="test")
+    res = await oms.create_from_intent(intent(), network="paper", decision_id=None)
+    await db.execute("UPDATE orders SET created_at = now() - interval '16 minutes' WHERE id=%s", res["entry"])
+    with pytest.raises(ValueError, match="expired"):
+        await oms.approve(res["entry"], actor="ui")
+    o = await db.fetchrow("SELECT approval, state FROM orders WHERE id=%s", res["entry"])
+    assert o["approval"] == "rejected" and o["state"] == "cancelled"
+    assert await db.fetch("SELECT 1 FROM paper_venue_orders") == []
+
+
 # ---- idempotency ------------------------------------------------------------------------
 class TimeoutAfterSend(PaperVenue):
     """Simulates the worst case: the order reaches the venue but the response is lost."""

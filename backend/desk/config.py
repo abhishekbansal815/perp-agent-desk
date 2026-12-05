@@ -92,6 +92,7 @@ class ModelProfile(BaseModel):
     prices: dict[str, dict[str, float]] = {}
     run_budget_usd: float = 0.0
     run_budget_tokens: int = 100000
+    extra_body: dict[str, Any] = {}          # provider-specific request fields, e.g. {reasoning_effort: low}
 
     def model_for(self, role: str) -> str:
         return self.roles.get(role, self.default_model)
