@@ -73,7 +73,9 @@ def scripted_copilot(messages: list[dict]) -> str:
             return json.dumps({"answer": f"I prepared a {pa['kind']} action. Press Confirm on the card to execute it.",
                                "sources": []})
         if "error" in data:
-            return json.dumps({"answer": "That action was refused by the desk's safety rules.", "sources": []})
+            if "refused" in data["error"]:
+                return json.dumps({"answer": "That action was refused by the desk's safety rules.", "sources": []})
+            return json.dumps({"answer": f"I can't do that: {data['error']}.", "sources": []})
         if "positions" in data:
             if not data["positions"]:
                 return json.dumps({"answer": "There are no open positions, so exposure is zero.", "sources": []})

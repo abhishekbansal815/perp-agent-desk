@@ -24,9 +24,10 @@ export default function Approvals() {
     return () => clearInterval(t);
   }, []);
 
-  async function act(id: string, approve: boolean) {
+  async function act(id: string, approve: boolean, asMarket = false) {
     try {
-      const body = sizes[id] ? { size: Number(sizes[id]) } : {};
+      const body: Record<string, unknown> = sizes[id] ? { size: Number(sizes[id]) } : {};
+      if (asMarket) body.as_market = true;
       const r = approve ? await api(`/approvals/${id}/approve`, { method: "POST", json: body }) : await api(`/approvals/${id}/reject`, { method: "POST", json: {} });
       setResult((m) => ({ ...m, [id]: approve ? `Result: ${r.state}${r.reasons ? " — " + r.reasons.join("; ") : ""}` : "Rejected" }));
     } catch (e: any) {
@@ -76,6 +77,8 @@ export default function Approvals() {
               <label>Edit size (≤ {num(o.size, 6)}): <input inputMode="decimal" value={sizes[o.id] ?? ""} placeholder={String(o.size)}
                 onChange={(e) => setSizes((s) => ({ ...s, [o.id]: e.target.value }))} style={{ width: 120 }} /></label>
               <button className="primary" onClick={() => act(o.id, true)}>Approve{sizes[o.id] ? " edited size" : ""}</button>
+              {o.order_type === "limit" && <button onClick={() => act(o.id, true, true)}
+                title="Fill now at the current price instead of waiting for the limit (still risk-gated)">Approve at market</button>}
               <button className="danger" onClick={() => act(o.id, false)}>Reject</button>
               {result[o.id] && <span role="status">{result[o.id]}</span>}
             </div>

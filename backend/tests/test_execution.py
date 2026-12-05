@@ -130,6 +130,17 @@ async def test_stale_approval_ticket_expires_instead_of_being_approved(paper):
     assert await db.fetch("SELECT 1 FROM paper_venue_orders") == []
 
 
+async def test_approve_at_market_fills_now_and_stays_gated(paper):
+    await control.set_mode("paper", "approval", actor="test")
+    res = await oms.create_from_intent(intent(order_type="limit", limit_price=99_950.0, time_in_force="gtc"),
+                                       network="paper", decision_id=None)
+    out = await oms.approve(res["entry"], actor="ui", as_market=True)
+    assert out["state"] == "filled"
+    o = await db.fetchrow("SELECT order_type, gate_checks FROM orders WHERE id=%s", res["entry"])
+    assert o["order_type"] == "market" and o["gate_checks"]["passed"]
+    assert (await db.fetchrow("SELECT size FROM positions WHERE symbol='BTC'"))["size"] > 0
+
+
 # ---- idempotency ------------------------------------------------------------------------
 class TimeoutAfterSend(PaperVenue):
     """Simulates the worst case: the order reaches the venue but the response is lost."""

@@ -133,6 +133,10 @@ async def propose_reduce_position(symbol: str, fraction: float = 0.5, **_) -> di
     fraction = float(fraction)
     if not 0 < fraction <= 1:
         return {"error": "fraction must be between 0 and 1"}
+    net = await active_network()
+    pos = await db.fetchrow("SELECT size FROM positions WHERE network=%s AND symbol=%s AND size <> 0", net, symbol.upper())
+    if pos is None:      # (first real run: a confirm card was offered to halve a position that didn't exist)
+        return {"error": f"there is no open {symbol.upper()} position on {net}, so there is nothing to reduce"}
     return await _propose("reduce_position", {"symbol": symbol.upper(), "fraction": fraction})
 
 

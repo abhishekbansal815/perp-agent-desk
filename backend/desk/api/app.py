@@ -244,13 +244,15 @@ async def approvals(user=User):
 
 class ApproveReq(BaseModel):
     size: float | None = None
+    as_market: bool = False
 
 
 @app.post("/api/approvals/{order_id}/approve")
 async def approve(order_id: str, body: ApproveReq, user=User):
     try:
         return await oms.approve(order_id, actor=f"ui:{user['sub']}",
-                                 size=Decimal(str(body.size)) if body.size is not None else None)
+                                 size=Decimal(str(body.size)) if body.size is not None else None,
+                                 as_market=body.as_market)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

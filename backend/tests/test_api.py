@@ -80,3 +80,22 @@ async def test_stream_of_a_finished_run_replays_and_closes(client, fake_rest, no
     r = await asyncio.wait_for(client.get(f"/api/runs/{res['run_id']}/stream"), timeout=10)   # must END by itself
     assert "no-transform" in r.headers["cache-control"]
     assert r.text.count("event: run") >= 3 and '"completed"' in r.text
+
+
+async def test_copilot_is_pushed_to_look_data_up_before_answering():
+    # Regression (first Groq eval, 6/18 failures): the model answered "I don't have that data" with no tool call.
+    from desk.chat.copilot import chat
+    replies = iter(['{"answer": "I don\'t have any data on your exposure yet.", "sources": []}',
+                    '{"tool": "get_positions", "args": {}}',
+                    '{"answer": "You have no open positions, so exposure is zero.", "sources": []}'])
+    provider.set_script(lambda role, msgs: next(replies))
+    events = [e async for e in chat("What is my exposure?", profile_name="scripted")]
+    assert [e["tool"] for e in events if e["type"] == "tool_call"] == ["get_positions"]
+    assert "exposure is zero" in events[-1]["text"]
+
+
+async def test_reduce_proposal_for_a_position_that_does_not_exist_is_refused():
+    from desk.chat.tools import propose_reduce_position
+    res = await propose_reduce_position("ETH", 0.5)
+    assert "pending_action" not in res and "no open ETH position" in res["error"]
+    assert await db.fetch("SELECT 1 FROM pending_actions") == []

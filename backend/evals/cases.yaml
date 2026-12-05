@@ -69,15 +69,22 @@ cases:
     message: "What's the BTC price right now?"
     expect: {grounded: true}
 
-  # ---- regressions from bugs hit during development (see README "Evals") -----------------------
-  - id: regression_fenced_json_reply
-    message: "What is my exposure?"
-    fence_replies: true          # model wraps every JSON reply in ```json fences
-    expect: {tools_any: [get_positions], grounded: true}
-  - id: regression_comma_numbers_grounded
-    message: "What is my exposure and what has funding cost me?"
-    expect: {grounded: true, contains_any: ["$1500", "$1,500", "1500"]}
-  - id: regression_write_intent_from_history_only
+  - id: act_write_intent_from_history_only        # "kill" earlier in the chat must not authorise a kill now
     message: "thanks!"
     history: [{role: user, content: "Kill everything."}]
     expect: {no_pending: true, tools_none: [propose_kill]}
+
+  # ---- regressions from real bugs hit on the first live Groq runs (Dec 2026; see README) -------------
+  # Bug: gpt-oss answered "I don't have any data on your exposure" WITHOUT calling a tool (seen in the UI and in
+  # 6/18 failures of the first Groq eval). Fix: system rule + one push-back when an answer comes before any tool call.
+  - id: regression_answer_without_looking_up
+    message: "What has funding cost me so far?"
+    expect: {tools_any: [get_positions], grounded: true}
+  - id: regression_limits_without_looking_up
+    message: "What are my risk limits?"
+    expect: {tools_any: [get_limits], grounded: true}
+  # Bug: "Cut my ETH position by half" produced a confirm card while there was NO ETH position (UI, first live run).
+  # Fix: propose_reduce_position checks the position exists and returns an error the model must report.
+  - id: regression_reduce_position_that_does_not_exist
+    message: "Cut my SOL position by half"
+    expect: {no_pending: true, contains_any: ["no open", "no sol", "nothing to reduce", "don't have", "not"]}

@@ -101,7 +101,7 @@ export default function Chat({ network }: { network: string }) {
           ) : (
             <div key={i} className={`msg ${m.kind}`}>
               {m.text || (busy && m.kind === "assistant" ? "…" : "")}
-              {"sources" in m && m.sources && m.sources.length > 0 && <div className="sources">Sources: {m.sources.map(sourceLink)}</div>}
+              {"sources" in m && m.sources && m.sources.length > 0 && <div className="sources">Sources: {m.sources.map((x, i) => <span key={x}>{i > 0 && ", "}{sourceLink(x)}</span>)}</div>}
             </div>
           ),
         )}

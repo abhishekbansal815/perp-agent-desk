@@ -148,7 +148,7 @@ async def expire_stale_tickets(network: str, ttl_minutes: int = APPROVAL_TTL_MIN
     return len(rows_)
 
 
-async def approve(order_id: str, *, actor: str, size: Decimal | None = None) -> dict:
+async def approve(order_id: str, *, actor: str, size: Decimal | None = None, as_market: bool = False) -> dict:
     o = await db.fetchrow("SELECT * FROM orders WHERE id=%s", order_id)
     if o is not None:
         await expire_stale_tickets(o["network"])
@@ -161,8 +161,12 @@ async def approve(order_id: str, *, actor: str, size: Decimal | None = None) -> 
         if size <= 0 or size > o["size"]:
             raise ValueError("edited size must be positive and not larger than the proposed size")
         await db.execute("UPDATE orders SET size=%s WHERE id=%s OR parent_id=%s", size, order_id, order_id)
+    if as_market and o["order_type"] == "limit":
+        # The trader accepts the current price instead of waiting for the limit. Still gated (price band vs mark,
+        # stop, limits) and the venue order carries a worst-price bound.
+        await db.execute("UPDATE orders SET order_type='market', price=NULL, time_in_force='ioc' WHERE id=%s", order_id)
     await db.execute("UPDATE orders SET approval='approved' WHERE id=%s", order_id)
-    await audit(o["network"], actor, "approve", order_id, {"size": str(size or o["size"])})
+    await audit(o["network"], actor, "approve", order_id, {"size": str(size or o["size"]), "as_market": as_market})
     return await submit(order_id, actor=actor)
 
 
