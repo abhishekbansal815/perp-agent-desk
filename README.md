@@ -144,6 +144,13 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
 10. Lighter moved its testnet host (`testnet.zklighter.elliot.ai` now returns 502) to `api.testnet.lighter.xyz`,
     and the faucet turned out to be asynchronous (see Testnet above). The setup script lost the wallet when the
     account didn't appear within a minute; it now saves the wallet first and resumes.
+11. The first Groq eval crashed with `400 json_validate_failed`: gpt-oss is a reasoning model and sometimes used
+    its whole token budget thinking, returning empty content that Groq's JSON mode rejects. The free profile now
+    sends `reasoning_effort: low`, and on that error the client retries once without JSON mode and with more
+    room; other 4xx errors become a clean "model unavailable" message (`tests/test_provider.py`).
+12. An approval ticket sat for hours while BTC moved 2.7–4.4%, so it could never pass `price_band`. That was the
+    gate doing its job, but a stale ticket should not wait to be approved: tickets now expire after 15 minutes
+    (`test_stale_approval_ticket_expires_instead_of_being_approved`).
 
 ## Known gaps (stated, not hidden)
 
