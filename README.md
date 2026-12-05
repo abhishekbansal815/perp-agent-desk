@@ -32,17 +32,16 @@ Requirements: Docker (Docker Desktop, or Docker Engine inside WSL2 on Windows), 
 
 ```bash
 git clone https://github.com/abhishekbansal815/perp-agent-desk.git && cd perp-agent-desk
-cp .env.example .env            # edit DESK_PASSWORD / JWT_SECRET / OPERATOR_TOKEN
-make up                         # db + api + web (paper venue, free local model)
+cp .env.example .env            # set GROQ_API_KEY, MODEL_PROFILE=free, DESK_PASSWORD / JWT_SECRET / OPERATOR_TOKEN
+make up                         # db + api + web (paper venue)
 make backfill                   # 30 days of candles + funding for BTC, ETH, SOL
 open http://localhost:3000      # login with DESK_USERNAME / DESK_PASSWORD
 ```
 
-`docker compose up` alone works too: paper venue, free model (Ollama, downloaded on first start), **no paid key
-and no venue key**. Live market data starts flowing immediately (Lighter public WebSocket).
-
-**Faster free model (recommended):** create a free Groq key at <https://console.groq.com/keys> (no card), put
-`GROQ_API_KEY=...` in `.env`, set `MODEL_PROFILE=free`, then `make up` again.
+**Free model:** create a free Groq key at <https://console.groq.com/keys> (no card) and put it in `.env` with
+`MODEL_PROFILE=free` (Groq `openai/gpt-oss-120b`, analysts on `openai/gpt-oss-20b`). **No key at all?** Set
+`MODEL_PROFILE=free_local` and run `make up LOCAL=1`, which also starts Ollama (~2 GB model download).
+Either way there is **no paid key and no venue key**. Live market data starts flowing immediately (Lighter public WebSocket).
 
 ### Switching profiles (no code change)
 
@@ -59,10 +58,17 @@ Agents and the chat copilot have **no tool** that can switch network, unlock mai
 ### Testnet (free)
 
 ```bash
-make setup-testnet              # throwaway wallet → faucet (free test USDC) → trade-only API key → .env.testnet.local
-# copy the three LIGHTER_TESTNET_* lines into .env, set NETWORK_PROFILE=testnet
+make setup-testnet              # throwaway wallet (saved first) → faucet → wait for account → trade-only API key
+# not finished yet? run it again later: it resumes with the same wallet and never re-requests the faucet
+# when it finishes: copy the three LIGHTER_TESTNET_* lines into .env, set NETWORK_PROFILE=testnet
 make up && make account         # proves keys + connectivity and shows the testnet account
 ```
+
+**How the testnet faucet really behaves (found on the first run):** `GET /api/v1/faucet` answers `ok` immediately,
+but the account does not exist yet. Lighter's relayer later calls its Faucet contract on Ethereum Sepolia, which
+deposits 10,000 test USDC into the ZkLighter contract for your address, and the account appears only after that
+deposit is processed. We saw that take from minutes to many hours, so the script saves the wallet before
+anything can wait and resumes on the next run.
 
 The wallet key never leaves `.env.testnet.local` on your machine (git-ignored). The desk signs with a
 **trade-only API key**, not the wallet key. Testnet and mainnet keys are separate and never loaded together.
@@ -97,7 +103,7 @@ fills, gate rejections, the kill switch, reconciliation differences and pipeline
 
 > Filled in from the final run on the author's laptop (see `docs/results.md` for raw output).
 
-| | free (Groq llama-3.3-70b / 3.1-8b) | paid (gpt-4o-mini / gpt-4o) | scripted (CI) |
+| | free (Groq gpt-oss-120b / gpt-oss-20b) | paid (gpt-4o-mini / gpt-4o) | scripted (CI) |
 |---|---|---|---|
 | Eval pass rate | _to fill_ | not run (₹0 budget, see gaps) | 18/18 |
 | Run latency | _to fill_ | — | < 1 s |
@@ -123,6 +129,21 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
    order latency look like ~42 s in the first end-to-end run. It now uses the in-memory live mark.
 4. The eval harness graded grounding against a truncated tool summary (false failures). It now uses full results.
 5. A test expected one extra funding row (an off-by-one in the window), corrected after the first run.
+
+**Found on the first real run on my laptop (Dec 2026), each now covered by a test or a config change:**
+6. Unpinned dependencies: the first Docker install pulled newer packages that broke the API at startup.
+   Every dependency is now pinned to the versions the test suite passes with.
+7. The Groq model names I had configured (Llama 3.x) were no longer offered. Moved to `openai/gpt-oss-120b`
+   and `-20b`; because models are config, no code changed.
+8. A run whose LLM calls failed with an error type the pipeline didn't list was saved as **"completed"** with
+   0 tokens and no decision. Runs now start as "failed" and only become "completed" on a real result
+   (`test_unexpected_error_is_recorded_as_failed_not_completed`).
+9. Opening a finished run showed every stage as "waiting": the event stream replayed history and then stayed
+   open forever, and the Next.js proxy gzip-buffered it. The stream now closes after the replay, sends
+   `Cache-Control: no-transform`, gzip is off, and the page also loads saved events (`test_stream_of_a_finished_run_replays_and_closes`).
+10. Lighter moved its testnet host (`testnet.zklighter.elliot.ai` now returns 502) to `api.testnet.lighter.xyz`,
+    and the faucet turned out to be asynchronous (see Testnet above). The setup script lost the wallet when the
+    account didn't appear within a minute; it now saves the wallet first and resumes.
 
 ## Known gaps (stated, not hidden)
 
