@@ -26,7 +26,7 @@ export default function RunView({ params }: { params: Promise<{ id: string }> })
     es.addEventListener("open", () => setConn("live"));
     es.addEventListener("run", (m) => {
       const e = JSON.parse((m as MessageEvent).data) as Ev;
-      setEvents((prev) => (prev.some((p) => p.id === e.id) ? prev : [...prev, e]));
+      setEvents((prev) => (prev.some((p) => p.id === e.id) ? prev : [...prev, e].sort((a, b) => a.id - b.id)));
       if (e.stage === "run" && e.kind === "status" && e.payload.state !== "running") {
         setConn("closed");
         es.close();
@@ -34,7 +34,15 @@ export default function RunView({ params }: { params: Promise<{ id: string }> })
       }
     });
     es.onerror = () => { setConn((c) => (c === "closed" ? c : "error")); };
-    api(`/runs/${id}`).then(setDetail).catch(() => {});
+    // Also load the saved events, so a finished run renders even if the stream is slow or blocked by a proxy.
+    api(`/runs/${id}`).then((d) => {
+      setDetail(d);
+      setEvents((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...(d.events ?? []).filter((e: Ev) => !seen.has(e.id))].sort((a, b) => a.id - b.id);
+      });
+      if (d.run && d.run.status !== "running") { setConn("closed"); es.close(); }
+    }).catch(() => {});
     return () => es.close();
   }, [id]);
 
@@ -54,7 +62,9 @@ export default function RunView({ params }: { params: Promise<{ id: string }> })
           </span>
         </div>
         {final && <p>Status: <strong>{final.payload.state}</strong> · outcome: <strong>{final.payload.outcome ?? "—"}</strong> · tokens {num(final.payload.tokens, 0)} · cost {usd(final.payload.cost_usd, 4)}</p>}
-        {err && <div className="state error" role="alert">{err.payload.error}</div>}
+        {!final && detail?.run && detail.run.status !== "running" && <p>Status: <strong>{detail.run.status}</strong></p>}
+        {err ? <div className="state error" role="alert">{err.payload.error}</div>
+          : detail?.run?.error && <div className="state error" role="alert">{detail.run.error}</div>}
       </section>
 
       <section className="panel">

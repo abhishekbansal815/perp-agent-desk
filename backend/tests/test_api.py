@@ -62,3 +62,21 @@ async def test_chat_kill_needs_confirm_card(client):
     r = await client.post(f"/api/actions/{a['id']}/confirm")
     assert r.status_code == 200
     assert (await db.fetchrow("SELECT killed FROM desk_state WHERE network='paper'"))["killed"] is True
+
+
+async def test_stream_of_a_finished_run_replays_and_closes(client, fake_rest, now):
+    # Regression (first real run): opening a finished run showed every stage "waiting" because the stream
+    # replayed history and then stayed open forever (and a gzip proxy held the events back).
+    from datetime import timedelta
+    from desk.agents.pipeline import run_pipeline
+    from desk.data.backfill import backfill_symbol
+    await backfill_symbol(fake_rest, "BTC", days=31, now=now)
+    await db.execute("INSERT INTO market_snapshots (symbol, ts, mark_price, open_interest, funding_rate, source) "
+                     "VALUES ('BTC', %s, 100, 1000, 0.0001, 'rest')", now - timedelta(minutes=1))
+    provider.set_script(make_script("no_trade"))
+    res = await run_pipeline("BTC", now, network="paper", model_profile_name="scripted")
+    await login(client)
+    import asyncio
+    r = await asyncio.wait_for(client.get(f"/api/runs/{res['run_id']}/stream"), timeout=10)   # must END by itself
+    assert "no-transform" in r.headers["cache-control"]
+    assert r.text.count("event: run") >= 3 and '"completed"' in r.text

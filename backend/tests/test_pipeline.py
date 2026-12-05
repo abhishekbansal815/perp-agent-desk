@@ -82,3 +82,17 @@ def test_chop_score_is_high_when_funding_extreme_and_oi_rising():
     assert low.band == "low" and low.score < 35
     assert efficiency_ratio(trending) == 1.0
     assert compute(0.98, None, choppy).oi_available is False      # missing OI is flagged, not hidden
+
+
+async def test_unexpected_error_is_recorded_as_failed_not_completed(seeded, monkeypatch):
+    # Regression (first real run, Dec 2026): an error type the pipeline didn't list escaped, and the run was
+    # saved as "completed" with 0 tokens and no decision.
+    async def boom(*a, **k):
+        raise ValueError("model 'llama-3.3-70b-versatile' not found")
+    monkeypatch.setattr("desk.agents.pipeline._analysts", boom)
+    provider.set_script(make_script("long"))
+    res = await run_pipeline("BTC", seeded, network="paper", model_profile_name="scripted")
+    run = await db.fetchrow("SELECT status, error, finished_at FROM runs WHERE id=%s", res["run_id"])
+    assert run["status"] == "failed" and "not found" in run["error"] and run["finished_at"] is not None
+    ev = await db.fetchrow("SELECT payload FROM run_events WHERE run_id=%s AND stage='run' AND kind='status'", res["run_id"])
+    assert ev["payload"]["state"] == "failed"

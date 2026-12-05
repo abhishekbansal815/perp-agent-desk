@@ -159,7 +159,9 @@ async def run_pipeline(symbol: str, as_of: datetime | None = None, *, network: s
     await db.execute("INSERT INTO runs (id, symbol, as_of, network, model_profile, status) VALUES (%s,%s,%s,%s,%s,'running')",
                      run_id, symbol, as_of, network, prof.name)
     llm = LLMClient(prof, run_id=run_id)
-    outcome, status, err, decision = None, "completed", None, None
+    # status starts as "failed": a run is only "completed" if it reaches a return below. (Bug found on the first
+    # real run: an unexpected error left the default "completed" with 0 tokens and no decision.)
+    outcome, status, err, decision = None, "failed", None, None
     try:
         await emit(run_id, "data", "status", {"state": "loading", "as_of": as_of.isoformat()})
         d = await gather_data(symbol, as_of)
@@ -180,6 +182,7 @@ async def run_pipeline(symbol: str, as_of: datetime | None = None, *, network: s
                                    f"research manager: {verdict.no_trade_reason}", d)
             await emit(run_id, "decision", "verdict", {"action": "no_trade", "reason": verdict.no_trade_reason})
             decision = {"id": decision_id, "action": "no_trade"}
+            status = "completed"
             return {"run_id": run_id, "outcome": outcome, "decision": decision}
 
         plan, _ = await call_structured(llm, "trader", prompts.TRADER,
@@ -191,6 +194,7 @@ async def run_pipeline(symbol: str, as_of: datetime | None = None, *, network: s
             await _record_decision(decision_id, run_id, network, symbol, "no_trade", None, "trader declined", d)
             await emit(run_id, "trader", "intent", {"trade": False, "thesis": plan.thesis})
             decision = {"id": decision_id, "action": "no_trade"}
+            status = "completed"
             return {"run_id": run_id, "outcome": outcome, "decision": decision}
         if plan.side != verdict.stance:
             plan.side = verdict.stance                       # the trader executes the verdict; it cannot flip it
@@ -217,6 +221,7 @@ async def run_pipeline(symbol: str, as_of: datetime | None = None, *, network: s
         await emit(run_id, "pm", "verdict", {"action": pm.action, "size_multiplier": pm.size_multiplier,
                                              "reason": pm.reason, "final_intent": final.model_dump()}, agent="portfolio_manager")
         decision = {"id": decision_id, "action": pm.action, "intent": final.model_dump()}
+        status = "completed"
         return {"run_id": run_id, "outcome": outcome, "decision": decision}
     except BudgetExceeded as e:
         status, err = "budget_exceeded", str(e)
@@ -227,6 +232,14 @@ async def run_pipeline(symbol: str, as_of: datetime | None = None, *, network: s
         await emit(run_id, "run", "error", {"error": err})
         from desk.alerts import alert
         await alert(f"pipeline failed for {symbol}: {err}", kind="pipeline_failure")
+        return {"run_id": run_id, "outcome": None, "error": err, "status": status}
+    except asyncio.CancelledError:
+        status, err = "interrupted", "run was cancelled (server stopped or restarted mid-run)"
+        raise
+    except Exception as e:                                   # anything unexpected: record it, never "completed"
+        logger.exception("pipeline crashed")
+        status, err = "failed", f"{type(e).__name__}: {str(e)[:450]}"
+        await emit(run_id, "run", "error", {"error": err})
         return {"run_id": run_id, "outcome": None, "error": err, "status": status}
     finally:
         u = llm.budget.used

@@ -35,6 +35,9 @@ _tasks: set[asyncio.Task] = set()
 async def lifespan(app: FastAPI):
     setup_logging()
     await db.migrate()
+    # runs left "running" by a crash/restart can never finish: mark them so the UI doesn't wait forever
+    await db.execute("UPDATE runs SET status='interrupted', error='server restarted mid-run', finished_at=now() "
+                     "WHERE status='running' AND started_at < now() - interval '30 minutes'")
     stop = asyncio.Event()
     if not getattr(app.state, "no_background", False):
         from desk.service import background
@@ -51,6 +54,8 @@ app = FastAPI(title="Perp Desk", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 User = Depends(require_user)
+# Proxies (Next.js rewrites, nginx) must not buffer or gzip an event stream, or events arrive late or never.
+SSE_HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}
 
 
 def _j(x):
@@ -161,19 +166,25 @@ async def stream_run(run_id: str, user=User):
 
     async def gen():
         try:
+            finished = False
             for e in await db.fetch("SELECT id, stage, agent, kind, payload, ts FROM run_events WHERE run_id=%s ORDER BY id", run_id):
                 yield {"event": "run", "data": json.dumps({k: _j(v) for k, v in e.items()})}
-            while True:
+                p = e["payload"] or {}
+                finished = finished or (e["stage"] == "run" and e["kind"] == "status" and p.get("state") != "running")
+            if not finished:            # (bug fix: a finished run's stream used to stay open forever after the replay)
+                r = await db.fetchrow("SELECT status FROM runs WHERE id=%s", run_id)
+                finished = r is not None and r["status"] != "running"
+            while not finished:
                 try:
                     e = await asyncio.wait_for(q.get(), timeout=15)
                     yield {"event": "run", "data": json.dumps(e, default=str)}
                     if e["stage"] == "run" and e["kind"] == "status" and e["payload"].get("state") != "running":
-                        break
+                        finished = True
                 except asyncio.TimeoutError:
                     yield {"event": "ping", "data": "{}"}
         finally:
             unsubscribe(run_id, q)
-    return EventSourceResponse(gen())
+    return EventSourceResponse(gen(), headers=SSE_HEADERS)
 
 
 # ---------------------------------------------------------------------------------------------- desk view
@@ -387,7 +398,7 @@ async def chat_endpoint(body: ChatReq, user=User):
         async for ev in chat(body.message[:2000], body.history, profile_name=prof):
             ev = {k: v for k, v in ev.items() if k != "result"}
             yield {"event": ev["type"], "data": json.dumps(ev, default=str)}
-    return EventSourceResponse(gen())
+    return EventSourceResponse(gen(), headers=SSE_HEADERS)
 
 
 @app.post("/api/actions/{action_id}/confirm")

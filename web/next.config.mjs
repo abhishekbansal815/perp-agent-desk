@@ -5,6 +5,8 @@ const API_URL = process.env.API_URL || "http://localhost:8000";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  // gzip buffers Server-Sent Events from the proxied API, so the live run view stayed empty. Off.
+  compress: false,
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }];
   },
