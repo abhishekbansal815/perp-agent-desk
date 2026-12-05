@@ -10,11 +10,11 @@ profiles:
     tier: free
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
-    default_model: llama-3.3-70b-versatile
+    default_model: openai/gpt-oss-120b      # llama-3.x models were no longer listed on Groq at first run (Dec 2026)
     roles:
-      market_analyst: llama-3.1-8b-instant
-      derivatives_analyst: llama-3.1-8b-instant
-      news_analyst: llama-3.1-8b-instant
+      market_analyst: openai/gpt-oss-20b
+      derivatives_analyst: openai/gpt-oss-20b
+      news_analyst: openai/gpt-oss-20b
     prices: {}               # free tier: cost 0
     run_budget_usd: 0.0
     run_budget_tokens: 120000

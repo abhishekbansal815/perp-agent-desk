@@ -7,8 +7,8 @@ API = $(DC) exec api
 help:            ## show commands
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
 
-up:              ## start db + api + web (paper venue, free model)
-	$(DC) up -d --build
+up:              ## start db + api + web (paper venue). Add LOCAL=1 to also start Ollama for free_local
+	$(DC) $(if $(LOCAL),--profile local,) up -d --build
 
 down:            ## stop everything
 	$(DC) down
@@ -43,5 +43,5 @@ account:         ## read the venue account of the active network
 reconcile:       ## compare local book with the venue
 	$(API) desk reconcile
 
-setup-testnet:   ## create a FREE Lighter testnet account + API key (writes .env.testnet.local)
-	$(DC) run --rm -v $(PWD):/repo -w /repo api python backend/scripts/setup_testnet_account.py
+setup-testnet:   ## create a FREE Lighter testnet account + API key (writes .env.testnet.local). Re-run to resume.
+	$(DC) run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(PWD)":/repo -w /repo api python backend/scripts/setup_testnet_account.py $(ARGS)

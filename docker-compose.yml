@@ -1,8 +1,8 @@
 # `docker compose up` starts the database, API and web app on the PAPER venue and a FREE model,
 # with no paid key and no venue key. Open http://localhost:3000 (login: trader / change-me unless set in .env).
 #
-# Default model profile is `free_local` (Ollama, runs on your machine, no key at all).
-# For faster runs use Groq's free tier: put GROQ_API_KEY in .env and set MODEL_PROFILE=free.
+# Model: Groq's free tier is the recommended default: put GROQ_API_KEY in .env and set MODEL_PROFILE=free.
+# No key at all? Use MODEL_PROFILE=free_local and start with `make up LOCAL=1` (adds Ollama, ~2 GB download).
 
 services:
   db:
@@ -20,12 +20,14 @@ services:
       interval: 3s
       retries: 20
 
-  ollama:
+  ollama:                            # only started with `--profile local` (MODEL_PROFILE=free_local)
+    profiles: [local]
     image: ollama/ollama:latest
     volumes: [ollama:/root/.ollama]
     ports: ["11434:11434"]
 
   ollama-pull:                       # one-shot: downloads the free local model on first start
+    profiles: [local]
     image: ollama/ollama:latest
     depends_on: [ollama]
     environment: [OLLAMA_HOST=ollama:11434]
