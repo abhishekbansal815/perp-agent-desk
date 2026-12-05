@@ -28,7 +28,7 @@ networks:
 
   testnet:
     venue: lighter
-    venue_url: https://testnet.zklighter.elliot.ai
+    venue_url: https://api.testnet.lighter.xyz     # moved from testnet.zklighter.elliot.ai (now 502) in late 2026
     market_data_url: https://mainnet.zklighter.elliot.ai
     ws_url: wss://mainnet.zklighter.elliot.ai/stream
     limits:
