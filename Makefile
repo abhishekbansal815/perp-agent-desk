@@ -43,5 +43,8 @@ account:         ## read the venue account of the active network
 reconcile:       ## compare local book with the venue
 	$(API) desk reconcile
 
+alert-test:      ## send a test alert (Telegram if TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are set, else logs only)
+	$(DC) exec api desk alert-test
+
 setup-testnet:   ## create a FREE Lighter testnet account + API key (writes .env.testnet.local). Re-run to resume.
 	$(DC) run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(PWD)":/repo -w /repo api python backend/scripts/setup_testnet_account.py $(ARGS)

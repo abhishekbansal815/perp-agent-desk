@@ -71,10 +71,33 @@ async def create_order(*, network: str, symbol: str, side: str, size: Decimal, o
     return oid
 
 
+async def _rebase_to_venue(intent: dict, network: str, venue) -> dict:
+    """Agents analyse one market (mainnet data); testnet has its own, different prices. When the venue is not the
+    market-data source, entry / stop / take-profit are moved by the same ratio onto the venue's own mark, so the
+    trade keeps its shape (same % distances) and the price band compares like with like."""
+    from desk.config import network_profile
+    prof = network_profile(network)
+    if not prof.venue_url or prof.venue_url.rstrip("/") == prof.market_data_url.rstrip("/") or not intent.get("mark_at_intent"):
+        return intent
+    venue_mark, _ = await venue.mark(intent["symbol"])
+    ratio = float(venue_mark) / float(intent["mark_at_intent"])
+    if abs(ratio - 1) < 0.0005:
+        return intent
+    out = dict(intent)
+    for k in ("limit_price", "stop_loss", "take_profit"):
+        if out.get(k):
+            out[k] = float(out[k]) * ratio
+    out["mark_at_intent"] = float(venue_mark)
+    logger.info("rebased intent onto %s mark: %.6f x (data mark %s, venue mark %s)", network, ratio,
+                intent["mark_at_intent"], venue_mark)
+    return out
+
+
 async def create_from_intent(intent: dict, *, network: str, decision_id: str | None, actor: str = "pipeline") -> dict:
     """Turn an approved OrderIntent into an entry order + child stop / take-profit (not yet sent)."""
     venue = venue_for(network)
     rules = await venue.rules(intent["symbol"])
+    intent = await _rebase_to_venue(intent, network, venue)
     side = "buy" if intent["side"] == "long" else "sell"
     exit_side = "sell" if side == "buy" else "buy"
     ref = Decimal(str(intent.get("limit_price") or intent["mark_at_intent"]))

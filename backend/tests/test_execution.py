@@ -141,6 +141,22 @@ async def test_approve_at_market_fills_now_and_stays_gated(paper):
     assert (await db.fetchrow("SELECT size FROM positions WHERE symbol='BTC'"))["size"] > 0
 
 
+async def test_testnet_intent_is_rebased_onto_the_venues_own_prices():
+    # Agents read mainnet data; testnet trades at its own price. Without the rebase every testnet ticket failed
+    # price_band. The trade keeps its shape: same % distance to entry, stop and take-profit.
+    v = PaperVenue(network_profile("testnet"), mark_override={"BTC": 50_000.0})
+    oms.set_venue("testnet", v)
+    try:
+        await control.set_mode("testnet", "approval", actor="test")
+        res = await oms.create_from_intent(intent(order_type="limit", limit_price=99_900.0), network="testnet", decision_id=None)
+        o = await db.fetchrow("SELECT price FROM orders WHERE id=%s", res["entry"])
+        stop = await db.fetchrow("SELECT trigger_price FROM orders WHERE parent_id=%s AND order_type='stop_market'", res["entry"])
+        assert abs(float(o["price"]) - 49_950) < 1 and abs(float(stop["trigger_price"]) - 49_000) < 1
+        assert {c["name"]: c["passed"] for c in res["gate_preview"]["checks"]}["price_band"]
+    finally:
+        oms._venues.clear()
+
+
 # ---- idempotency ------------------------------------------------------------------------
 class TimeoutAfterSend(PaperVenue):
     """Simulates the worst case: the order reaches the venue but the response is lost."""

@@ -1,5 +1,7 @@
 # Multi-Agent Perp DEX Trading Desk (Lighter)
 
+**Demo video (5–8 min):** VIDEO_LINK
+
 A small perp trading desk built from an empty repo. AI agents propose trades, a plain-code risk gate can
 say no, orders go to **Lighter** (paper / testnet / mainnet behind one interface), and a Next.js web app
 with a chat copilot runs it. The same build runs on a **free or paid LLM** and on **testnet or mainnet**
@@ -106,7 +108,7 @@ From the runs on my laptop (Windows 11 + WSL2, Docker Desktop), Dec 2026.
 | | free (Groq gpt-oss-120b / gpt-oss-20b) | paid (gpt-4o-mini / gpt-4o) | scripted (CI) |
 |---|---|---|---|
 | Eval pass rate, first run | 12/18 (67%), avg 3.6 s per answer | not run (₹0 budget, see gaps) | 18/18 |
-| Eval pass rate, after fixes | AFTER_FIX | not run | 19/19 |
+| Eval pass rate, after fixes | 15/19 (79%), avg 6.2 s per answer | not run | 19/19 |
 | Tokens per analysis run | 15.5k–24.3k (3 runs: BTC, BTC, ETH) | — | — |
 | Cost per run | $0 (free tier) | — | $0 |
 
@@ -167,6 +169,9 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
     rendered run together ("get_positionsget_market").
 15. A limit order can rest unfilled for a long time. The approval ticket now also offers **Approve at market**:
     fill at the current price, still through every gate check.
+16. Agents analyse mainnet data, but testnet trades at its own prices, so every testnet ticket would fail
+    `price_band`. Entry, stop and take-profit are now moved by the same ratio onto the venue's own mark when the
+    venue is not the market-data source (`test_testnet_intent_is_rebased_onto_the_venues_own_prices`).
 
 ## Known gaps (stated, not hidden)
 
@@ -177,9 +182,5 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
 - **Paper fill model** is simple (fixed slippage and fees, no queue position).
 - **Daily-loss limit** uses realised PnL from our own fills (UTC day); unrealised drawdown is not included.
 - **Roles:** one login only. See DECISIONS.md for viewer / trader / admin.
-- **Testnet trading not demonstrated yet.** The testnet code path (signing, client order ids, reduce-only stops,
-  reconcile) is built on Lighter's SDK and covered by unit tests with a fake venue, but the live account depends on
-  Lighter's asynchronous faucet (see Results). Also, agents analyse mainnet market data while testnet has its own
-  prices, so on testnet the price band would compare against a different book; the fix is to derive the entry
-  from the venue's own mark at order creation. The demo therefore uses the paper venue fed by live mainnet data.
+TESTNET_GAP
 - **Mainnet:** supported and proven locked; no mainnet order was placed (none was asked for).

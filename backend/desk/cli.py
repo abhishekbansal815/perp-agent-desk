@@ -64,6 +64,13 @@ async def _main(args: argparse.Namespace) -> int:
             v = oms.venue_for(net)
             _print({"account": await v.account(), "positions": [p.__dict__ for p in await v.positions()],
                     "open_orders": await v.open_orders(), "trading": await control.state(net)})
+        elif args.cmd == "alert-test":
+            from desk.alerts import alert
+            from desk.config import settings
+            s = settings()
+            await alert(f"Test alert from the Perp Desk ({net}). If you can read this, Telegram alerts work.",
+                        kind="test", network=net)
+            _print({"telegram_configured": bool(s.telegram_bot_token and s.telegram_chat_id)})
         elif args.cmd == "score":
             from desk.agents.scoring import score_due
             _print({"scored": await score_due()})
@@ -76,7 +83,7 @@ def main() -> None:
     setup_logging("WARNING")
     ap = argparse.ArgumentParser(prog="desk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["status", "kill", "rearm", "mode", "network", "unlock-mainnet", "lock-mainnet",
-                                    "backfill", "run", "reconcile", "account", "score"])
+                                    "backfill", "run", "reconcile", "account", "score", "alert-test"])
     ap.add_argument("value", nargs="?")
     ap.add_argument("--flatten", action="store_true")
     ap.add_argument("--days", type=int, default=30)
