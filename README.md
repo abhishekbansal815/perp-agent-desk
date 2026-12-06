@@ -1,6 +1,6 @@
 # Multi-Agent Perp DEX Trading Desk (Lighter)
 
-**Demo video (5–8 min):** VIDEO_LINK
+**Demo video (5–8 min):** https://drive.google.com/file/d/1wbCmXgLwox13OG86SjDIQKPgZPilaY-e/view?usp=drive_link
 
 A small perp trading desk built from an empty repo. AI agents propose trades, a plain-code risk gate can
 say no, orders go to **Lighter** (paper / testnet / mainnet behind one interface), and a Next.js web app
@@ -125,7 +125,22 @@ Order latency (last market-data message used by the gate → venue acknowledgeme
 | What | client_order_id | venue order id | Result |
 |---|---|---|---|
 | BTC buy limit 0.01298 @ 46,200 (approval mode, gate passed) | 170446192466333 | 844424016927697 | acknowledged, resting on the testnet book |
-FILL_EVIDENCE
+| BTC buy limit 0.01298 @ 46200.0 | 178446192408333 | 844424916927697 | filled |
+| BTC sell stop_market 0.01298 trigger 45016.4 | 178446192411538 | — | cancelled |
+| BTC sell take_profit_market 0.01298 trigger 48567.6 | 178446192414774 | — | cancelled |
+| ETH buy market 0.2490 | 178447193244619 | 562949943117385 | filled |
+| ETH sell stop_market 0.2490 trigger 1409.85 | 178447193249482 | 281474987040372 | cancelled |
+| ETH sell take_profit_market 0.2490 trigger 1516.32 | 178447193250224 | 281474987040393 | cancelled |
+| ETH sell market 0.5154 | 178448766005757 | 281474987130410 | filled |
+| ETH buy stop_market 0.5154 trigger 1491.30 | 178448766007653 | — | rejected |
+| ETH buy take_profit_market 0.5154 trigger 1382.24 | 178448766008484 | — | rejected |
+| BTC buy market 0.00770 | 178448951641822 | 844424916665615 | filled |
+| BTC sell stop_market 0.00770 trigger 45036.6 | 178448951646936 | 562949967476470 | cancelled |
+| BTC sell take_profit_market 0.00770 trigger 50174.8 | 178448951648475 | 562949967476515 | cancelled |
+| ETH buy market 0.4348 | 178449036986615 | 562949943016607 | filled |
+| ETH sell stop_market 0.4348 trigger 1412.50 | 178449036991113 | — | rejected |
+| ETH sell take_profit_market 0.4348 trigger 1521.63 | 178449036995130 | — | rejected |
+| ETH sell market 0.0842 | 178449205119025 | 281474987145772 | filled |
 
 ## Where AI coding tools helped, and where they were wrong
 
