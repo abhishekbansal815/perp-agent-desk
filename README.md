@@ -119,8 +119,13 @@ Order latency (last market-data message used by the gate → venue acknowledgeme
 **p50 409 ms / p95 409 ms, n = 1**. Total LLM spend: **$0.00**. Restart test: `docker compose restart api` then
 `make reconcile` → `{"ok": true, "diffs": []}`.
 
-**Testnet:** throwaway wallet `0x5410D1B42EdEddeA908Be2513A8b91b57C9A56c6` requested from Lighter's testnet faucet
-(answered `ok`). TESTNET_STATUS
+**Testnet (Lighter, fake money):** public address `0x5410D1B42EdEddeA908Be2513A8b91b57C9A56c6`, account index
+**295**, 10,000 test USDC from the faucet (the account appeared about 5 hours after the faucet request). Orders:
+
+| What | client_order_id | venue order id | Result |
+|---|---|---|---|
+| BTC buy limit 0.01298 @ 46,200 (approval mode, gate passed) | 170446192466333 | 844424016927697 | acknowledged, resting on the testnet book |
+FILL_EVIDENCE
 
 ## Where AI coding tools helped, and where they were wrong
 
@@ -172,6 +177,10 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
 16. Agents analyse mainnet data, but testnet trades at its own prices, so every testnet ticket would fail
     `price_band`. Entry, stop and take-profit are now moved by the same ratio onto the venue's own mark when the
     venue is not the market-data source (`test_testnet_intent_is_rebased_onto_the_venues_own_prices`).
+17. On the first testnet trade the limit entry rested unfilled, and the next sync tick cancelled its stop and
+    take-profit because the position was "flat", so a later fill would have been unprotected. Children now wait
+    while their entry is still working (`test_stop_waits_for_a_resting_limit_entry_instead_of_being_cancelled`).
+    Also fixed: CLI commands now close their HTTP sessions (a harmless "Unclosed client session" error at exit).
 
 ## Known gaps (stated, not hidden)
 
@@ -182,5 +191,7 @@ trigger orders and integer price/size scaling; writing the test suites; first dr
 - **Paper fill model** is simple (fixed slippage and fees, no queue position).
 - **Daily-loss limit** uses realised PnL from our own fills (UTC day); unrealised drawdown is not included.
 - **Roles:** one login only. See DECISIONS.md for viewer / trader / admin.
-TESTNET_GAP
+- **Testnet:** real orders were signed, placed and acknowledged on Lighter testnet (table in Results), with
+  Telegram alerts. The testnet book is thin, so fills depend on its liquidity. Agents analyse mainnet data and
+  entries are rebased onto testnet's own price (bug #16).
 - **Mainnet:** supported and proven locked; no mainnet order was placed (none was asked for).

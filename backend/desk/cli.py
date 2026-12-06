@@ -76,6 +76,12 @@ async def _main(args: argparse.Namespace) -> int:
             _print({"scored": await score_due()})
         return 0
     finally:
+        from desk.execution import oms        # close venue HTTP sessions, or Python logs "Unclosed client session" at exit
+        for v in list(oms._venues.values()):
+            try:
+                await v.close()
+            except Exception:
+                pass
         await db.close()
 
 

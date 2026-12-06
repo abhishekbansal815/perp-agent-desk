@@ -366,8 +366,13 @@ async def cancel_children_if_flat(network: str, symbol: str) -> None:
     if pos and pos["size"] != 0:
         return
     venue = venue_for(network)
-    for c in await db.fetch("SELECT * FROM orders WHERE network=%s AND symbol=%s AND reduce_only AND state IN "
-                            "('intent','acknowledged','submitted')", network, symbol):
+    # Children of an entry that is still working (not filled yet) wait for it: "flat" only means the position
+    # is closed if the entry already traded. (Bug found on the first testnet trade: the stop and take-profit of a
+    # resting limit entry were cancelled on the next sync tick, so the entry would have filled unprotected.)
+    for c in await db.fetch("SELECT c.* FROM orders c LEFT JOIN orders p ON p.id = c.parent_id "
+                            "WHERE c.network=%s AND c.symbol=%s AND c.reduce_only AND c.state IN "
+                            "('intent','acknowledged','submitted') AND (p.id IS NULL OR p.state NOT IN "
+                            "('intent','submitted','acknowledged'))", network, symbol):
         if c["state"] != "intent":
             await venue.cancel(symbol, int(c["client_order_id"]), c["venue_order_id"])
         await transition(str(c["id"]), "cancelled", {"reason": "position flat"})

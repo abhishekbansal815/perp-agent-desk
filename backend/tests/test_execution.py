@@ -70,6 +70,21 @@ async def test_auto_mode_opens_position_with_stop_resting_on_venue(paper):
     assert entry["latency_ms"] is not None
 
 
+async def test_stop_waits_for_a_resting_limit_entry_instead_of_being_cancelled(paper):
+    # Regression (first testnet trade): a limit entry rested unfilled, the position was "flat", and the next sync
+    # tick cancelled its stop and take-profit, so a later fill would have been unprotected.
+    res = await oms.create_from_intent(intent(order_type="limit", limit_price=99_500.0, time_in_force="gtc"),
+                                       network="paper", decision_id=None)
+    await oms.sync("paper")
+    kids = await db.fetch("SELECT state FROM orders WHERE parent_id=%s", res["entry"])
+    assert kids and all(k["state"] == "intent" for k in kids)                  # still waiting, not cancelled
+    paper.mark_override["BTC"] = 99_400.0                                      # price comes down to the limit
+    await oms.sync("paper")
+    await oms.sync("paper")
+    venue_stop = [o for o in await paper.open_orders() if o["order_type"] == "stop_market"]
+    assert len(venue_stop) == 1                                                # now protected on the venue
+
+
 async def test_stop_triggers_on_the_venue(paper):
     await oms.create_from_intent(intent(), network="paper", decision_id=None)
     await oms.sync("paper")
