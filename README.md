@@ -124,7 +124,6 @@ Order latency (last market-data message used by the gate → venue acknowledgeme
 
 | What | client_order_id | venue order id | Result |
 |---|---|---|---|
-| BTC buy limit 0.01298 @ 46,200 (approval mode, gate passed) | 170446192466333 | 844424016927697 | acknowledged, resting on the testnet book |
 | BTC buy limit 0.01298 @ 46200.0 | 178446192408333 | 844424916927697 | filled |
 | BTC sell stop_market 0.01298 trigger 45016.4 | 178446192411538 | — | cancelled |
 | BTC sell take_profit_market 0.01298 trigger 48567.6 | 178446192414774 | — | cancelled |
